@@ -177,13 +177,6 @@ if __name__ == '__main__':
         exit(-1)
 
     try:
-        if args.cleanOldCesiumFiles:
-            logging.info('Deleting the old Cesium resources...')
-            if args.verbosity > 1:
-                # list the files that will be removed
-                removeOldCesiumFiles(False)
-            removeOldCesiumFiles(True)
-
         if args.cloneCesiumRepo:
             if not os.path.exists(args.cesiumRepoPath):
                 if args.cesiumRepoBranch:
@@ -241,12 +234,19 @@ if __name__ == '__main__':
         if args.copyCesiumRelease:
             cesiumBuildOutputPath = os.path.join(
                 args.cesiumRepoPath, "Build", "Cesium")
-            if not os.path.exists(cesiumBuildOutputPath):
+            if not os.path.isfile(os.path.join(cesiumBuildOutputPath, "Cesium.js")):
                 raise Exception(
-                    f'Cesium build directory not found, expected {cesiumBuildOutputPath}')
-            else:
-                logging.info('Copying cesium build files...')
-                copyCesiumRelease(cesiumBuildOutputPath, getCesiumRootPath())
+                    f'Cesium build not found, expected Cesium.js in {cesiumBuildOutputPath}')
+
+        if args.cleanOldCesiumFiles:
+            logging.info('Deleting the old Cesium resources...')
+            if args.verbosity > 1:
+                removeOldCesiumFiles(False)
+            removeOldCesiumFiles(True)
+
+        if args.copyCesiumRelease:
+            logging.info('Copying cesium build files...')
+            copyCesiumRelease(cesiumBuildOutputPath, getCesiumRootPath())
     except Exception as e:
         logging.error(f'### Error: {e}')
         exit(-1)

@@ -37,7 +37,8 @@ async function loadTileset() {
     await viewer.zoomTo(tileset);
   } catch (error) {
     console.error('Error loading tileset:', error);
-    alert('Failed to load tileset: ' + error.message);
+    const message = error?.statusCode ? 'HTTP ' + error.statusCode : error?.message || String(error);
+    alert('Failed to load tileset: ' + message);
   }
 }
 
