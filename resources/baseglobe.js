@@ -24,15 +24,7 @@ var viewer = new Cesium.Viewer('cesiumContainer', {
 viewer.scene.frameState.creditDisplay.container.style.display = 'none';
 
 var scene = viewer.scene;
-var tileset = viewer.scene.primitives.add(new Cesium.Cesium3DTileset({
-  url: '${rootTilesetUri}',
-  debugShowBoundingVolume: false,
-  debugShowGeometricError: false,
-  debugShowContentBoundingVolume: false,
-  debugShowRenderingStatistics: false,
-  debugShowUrl: false
-//  , featureIdIndex: 2
-}));
+var tileset;
 
 function getCameraOptions() {
   return {
@@ -196,7 +188,18 @@ function showLandcover() {
   tileset.colorBlendMode = Cesium.Cesium3DTileColorBlendMode.MIX;
 }
 
-showLandcover();
+async function loadTileset() {
+  try {
+    tileset = await Cesium.Cesium3DTileset.fromUrl('/${rootTilesetUri}');
+    scene.primitives.add(tileset);
+    showLandcover();
+    await viewer.zoomTo(tileset);
+  } catch (error) {
+    console.error('Error loading tileset:', error);
+    const message = error?.statusCode ? 'HTTP ' + error.statusCode : error?.message || String(error);
+    alert('Failed to load tileset: ' + message);
+  }
+}
 
-viewer.zoomTo(tileset);
+loadTileset();
 

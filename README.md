@@ -72,7 +72,7 @@ Extract the given GLB file from inside the 3tz:
 
 A quick way to stream a 3tz dataset to CesiumJS or Vricon Explorer.
 
-Use `UpdateCesiumJs` to install CesiumJS.
+The viewer templates support CesiumJS 1.148.1. See [UpdateCesiumJs](#updatecesiumjs) for installation.
 
 ***WARNING**: Indended for test purposes only. Not optimized for production use.*
 
@@ -188,6 +188,14 @@ subtreejson.py [--help] [--pretty] [--no-pretty]
 ### UpdateCesiumJs
 
 Updates Cesium code in the wff-tools repo
+
+Download CesiumJS 1.148.1 and extract it outside the repository. The command
+below takes the extracted directory that contains `Build/Cesium`.
+[CesiumJS 1.148.1 release ZIP](https://github.com/CesiumGS/cesium/releases/tag/1.148.1)
+
+```sh
+python updateCesiumJs.py --no-update --no-build-cesium-release --cesium-repo-path path/to/extracted/cesium
+```
 
 **Usage**
 
