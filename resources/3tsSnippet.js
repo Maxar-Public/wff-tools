@@ -23,21 +23,31 @@ var viewer = new Cesium.Viewer('cesiumContainer', {
 // hide credits
 viewer.scene.frameState.creditDisplay.container.style.display = 'none';
 
-var scene = viewer.scene;
-var tileset = viewer.scene.primitives.add(new Cesium.Cesium3DTileset({
-  url: '${rootTilesetUri}',
-  debugShowBoundingVolume: false,
-  debugShowGeometricError: false,
-  debugShowContentBoundingVolume: false,
-  debugShowRenderingStatistics: false,
-  debugShowUrl: false
-}));
+async function loadTileset() {
+  try {
+    const tileset = await Cesium.Cesium3DTileset.fromUrl('/${rootTilesetUri}', {
+      debugShowBoundingVolume: false,
+      debugShowGeometricError: false,
+      debugShowContentBoundingVolume: false,
+      debugShowRenderingStatistics: false,
+      debugShowUrl: false
+    });
+
+    viewer.scene.primitives.add(tileset);
+    await viewer.zoomTo(tileset);
+  } catch (error) {
+    console.error('Error loading tileset:', error);
+    alert('Failed to load tileset: ' + error.message);
+  }
+}
+
+loadTileset();
 
 function getCameraOptions() {
   return {
     "destination": viewer.camera.positionWC.clone(),
-    "orientation" : { 
-      "direction": viewer.camera.directionWC.clone(), 
+    "orientation" : {
+      "direction": viewer.camera.directionWC.clone(),
       "up": viewer.camera.upWC.clone()
     }
   };
@@ -64,8 +74,6 @@ document.addEventListener("paste", event => {
       return;
     }
 
-    viewer.camera.setView(jsonStr);  
+    viewer.camera.setView(jsonStr);
   }
 });
-
-viewer.zoomTo(tileset);

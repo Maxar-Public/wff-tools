@@ -178,21 +178,18 @@ def rewriteTerrainPackDropVectorLayers(filepath):
 def stripMaxarContent3tz(fileContents):
     if fileContents is not None:
         try:
+            data = fileContents.data
             if fileContents.compMethod != archive.ZIP_COMPRESSION_METHOD_STORE:
-                # logging.warning(f'Server handling decompression, compMethod: {int.from_bytes(fileContents.compMethod, byteorder="little")}')
-                # logging.debug(fileContents.data)
-                tmp = archive.decompressFileContents(
-                    fileContents.compMethod, fileContents.uncompSize, fileContents.data)
-                fileContents.data = tmp
+                data = archive.decompressFileContents(
+                    fileContents.compMethod, fileContents.uncompSize, data)
 
-            doc = json.loads(fileContents.data)
-            if "MAXAR_content_3tz" in doc["extensionsRequired"]:
-                doc["extensionsRequired"].remove("MAXAR_content_3tz")
-            if "MAXAR_content_3tz" in doc["extensionsUsed"]:
-                doc["extensionsUsed"].remove("MAXAR_content_3tz")
-            fileContents.data = bytes(json.dumps(doc), "utf-8")
-            fileContents.compMethod = archive.ZIP_COMPRESSION_METHOD_STORE
-            return fileContents
+            doc = json.loads(data)
+            for key in ("extensionsRequired", "extensionsUsed"):
+                extensions = doc.get(key, [])
+                if "MAXAR_content_3tz" in extensions:
+                    extensions.remove("MAXAR_content_3tz")
+            data = json.dumps(doc).encode("utf-8")
+            return FileContents(data, fileContents.contentType, archive.ZIP_COMPRESSION_METHOD_STORE, len(data))
         except Exception as e:
             logging.error(f'Strip MAXAR_content_3tz failed: {e}')
             return None
@@ -206,8 +203,8 @@ class ServeFromDirectoryHandler(BaseHTTPRequestHandler):
         self.resourcepath = resourcepath
         self.directory = filepath
         self.rootTilesetPath = rootTilesetPath
-        rtp = pathlib.PurePath(rootTilesetPath)
-        self.cesiumRootTilesetPath = rtp.with_name("cesium_" + rtp.name)
+        root = pathlib.PurePath(rootTilesetPath)
+        self.cesiumRootTilesetPath = root.with_name("cesium_" + root.name)
         self.templatefilename = templatefilename
         self.stripVectorLayers = stripVectorLayers
 
@@ -218,7 +215,7 @@ class ServeFromDirectoryHandler(BaseHTTPRequestHandler):
     def getFile(self, path):
         cesiumRootFullPath = os.path.join(
             self.directory, self.cesiumRootTilesetPath)
-        wasCesiumRoot = (path == cesiumRootFullPath)
+        wasCesiumRoot = os.path.normpath(path) == cesiumRootFullPath
         if wasCesiumRoot:
             path = os.path.join(self.directory, self.rootTilesetPath)
         match = re.match(self.regExp3tz, path)
@@ -284,25 +281,24 @@ class ServeFromDirectoryHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 if self.path[11:] == self.templatefilename:
                     self.wfile.write(applyTemplate(
-                        path, self.cesiumRootTilesetPath))
+                        path, self.cesiumRootTilesetPath.as_posix()))
                 else:
                     with open(path, mode='rb') as file:
                         content = file.read()
                         self.wfile.write(content)
             else:
-                self.send_response(200)
                 fullpath = os.path.join(self.directory, self.path[1:])
                 file = self.getFile(fullpath)
                 if file is not None:
-                    if file.compMethod == archive.ZIP_COMPRESSION_METHOD_DEFLATE and isAcceptedContentEncoding(self.headers, 'deflate'):
-                        self.send_header('Content-Encoding', 'deflate')
-                    elif file.compMethod == archive.ZIP_COMPRESSION_METHOD_ZSTD and isAcceptedContentEncoding(self.headers, 'zstd'):
+                    # ZIP stores raw DEFLATE. HTTP deflate requires a zlib wrapper.
+                    if file.compMethod == archive.ZIP_COMPRESSION_METHOD_ZSTD and isAcceptedContentEncoding(self.headers, 'zstd'):
                         self.send_header('Content-Encoding', 'zstd')
                     elif file.compMethod != archive.ZIP_COMPRESSION_METHOD_STORE:
                         logging.warning(
                             f'Server handling decompression, compMethod: {int.from_bytes(file.compMethod, byteorder="little")}')
                         file.data = archive.decompressFileContents(
                             file.compMethod, file.uncompSize, file.data)
+                    self.send_response(200)
                     self.send_header('Content-type', file.contentType)
                     self.send_header('Access-Control-Allow-Headers',
                                      'Content-Type,Authorization')
@@ -469,18 +465,17 @@ class Serve3tzHandler(BaseHTTPRequestHandler):
                     content = file.read()
                     self.wfile.write(content)
         else:
-            self.send_response(200)
             file = self.getFile(self.path[1:])
             if file is not None:
-                if file.compMethod == archive.ZIP_COMPRESSION_METHOD_DEFLATE and isAcceptedContentEncoding(self.headers, 'deflate'):
-                    self.send_header('Content-Encoding', 'deflate')
-                elif file.compMethod == archive.ZIP_COMPRESSION_METHOD_ZSTD and isAcceptedContentEncoding(self.headers, 'zstd'):
+                # ZIP stores raw DEFLATE. HTTP deflate requires a zlib wrapper.
+                if file.compMethod == archive.ZIP_COMPRESSION_METHOD_ZSTD and isAcceptedContentEncoding(self.headers, 'zstd'):
                     self.send_header('Content-Encoding', 'zstd')
                 elif file.compMethod != archive.ZIP_COMPRESSION_METHOD_STORE:
                     logging.warning(
                         f'Server handling decompression, compMethod: {int.from_bytes(file.compMethod, byteorder="little")}')
                     file.data = archive.decompressFileContents(
                         file.compMethod, file.uncompSize, file.data)
+                self.send_response(200)
                 self.send_header('Content-type', file.contentType)
                 self.send_header('Access-Control-Allow-Headers',
                                  'Content-Type,Authorization')
@@ -585,7 +580,7 @@ if __name__ == '__main__':
         handler = ServeFromDirectoryHandler(
             filepathAbs, resourcePathAbs, args.rootTilesetPath, args.templateFilename, args.stripVectorLayers)
         logging.info(
-            f'Serving root tileset as: http://{args.hostname}:{args.port}/{handler.directory + "/" + handler.rootTilesetPath}')
+            f'Serving root tileset as: http://{args.hostname}:{args.port}/{handler.cesiumRootTilesetPath.as_posix()}')
     elif os.path.isfile(filepathAbs) and (fileExtension == '.3tz' or fileExtension == '.zip'):
         logging.info(f'Serving from archive {filepathAbs}')
         handler = Serve3tzHandler(
