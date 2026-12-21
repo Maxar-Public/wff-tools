@@ -28,7 +28,8 @@ def checkIfSupportedZipItem(item):
     # No encrypted central directory
     disallowedFlagBits = (1 << 0) | (1 << 3) | (1 << 5) | (1 << 13)
     #logging.info(f'Disallowed flag bits: {disallowedFlagBits}')
-    if item.compress_type != 8 and item.compress_type != 93 and item.compress_type != 0:
+    # ZIP APPNOTE 4.4.5 lists 20 as the legacy Zstandard method and 93 as current.
+    if item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, 20, 93):
         raise AssertionError(f'Bad compression type: {item.compress_type}')
     if item.flag_bits & disallowedFlagBits != 0:
         #logging.error(f'Disallowed flag bits: {item.flag_bits & disallowedFlagBits} for file {item.filename}')

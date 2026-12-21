@@ -29,7 +29,7 @@ ZIP64_EXTENDED_INFORMATION_EXTRA_SIGNATURE = 0x0001
 ZIP_COMPRESSION_METHOD_DEFLATE = 0x08.to_bytes(2, byteorder='little')
 ZIP_COMPRESSION_METHOD_STORE = 0x00.to_bytes(2, byteorder='little')
 ZIP_COMPRESSION_METHOD_ZSTD = 0x5d.to_bytes(2, byteorder='little')
-ZIP_COMPRESSION_METHOD_ZSTD_OLD = 0x17.to_bytes(2, byteorder='little')
+ZIP_COMPRESSION_METHOD_ZSTD_OLD = 0x14.to_bytes(2, byteorder='little')
 
 
 def parseCentralDirectoryEntry(bytes):
